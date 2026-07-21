@@ -1,6 +1,13 @@
 /**
  * For more details on how to configure Wrangler, refer to:
  * https://developers.cloudflare.com/workers/wrangler/configuration/
+ *
+ * Migration note (v2.0.0): the `services` block binding `FACILITATOR` to
+ * `revnuvo-gateway` has been REMOVED. Payment facilitation now happens
+ * over plain HTTPS to https://facilitator.xpay.sh (external third-party
+ * facilitator), not via a Cloudflare service binding to another Worker
+ * on this same account. The Env interface in src/index.ts has been
+ * updated to drop the `FACILITATOR: Fetcher` field accordingly.
  */
 {
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -16,13 +23,6 @@
 
   "compatibility_flags": [
     "nodejs_compat"
-  ],
-
-  "services": [
-    {
-      "binding": "FACILITATOR",
-      "service": "revnuvo-gateway"
-    }
   ]
 
   /**
@@ -32,24 +32,18 @@
   // "placement": { "mode": "smart" }
 
   /**
-   * Bindings
-   * https://developers.cloudflare.com/workers/runtime-apis/bindings/
-   */
-
-  /**
    * Environment Variables
    * https://developers.cloudflare.com/workers/wrangler/configuration/#environment-variables
+   *
+   * PAY_TO, NETWORK, and optional price overrides are set via:
+   *   wrangler secret put PAY_TO
+   *   wrangler secret put NETWORK
+   * (or via the Cloudflare dashboard). Do NOT commit real values here.
+   *
+   * Optional overrides (defaults live in src/index.ts):
+   *   PRICE_VERIFY_USDC = "$0.001"
+   *   PRICE_DNS_USDC    = "$0.002"
+   *   PRICE_ASSESS_USDC = "$0.005"
+   *   FACILITATOR_URL   = "https://facilitator.xpay.sh"
    */
-  // "vars": {
-  //   "MY_VARIABLE": "production_value"
-  // }
-
-  /**
-   * Static Assets
-   * https://developers.cloudflare.com/workers/static-assets/binding/
-   */
-  // "assets": {
-  //   "directory": "./public/",
-  //   "binding": "ASSETS"
-  // }
 }
