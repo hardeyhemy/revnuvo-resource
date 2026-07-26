@@ -85,7 +85,7 @@ async function initializeApp(env: Env): Promise<void> {
   // Business logic in the route handlers below runs only after a valid
   // payment has been settled.
   const routes = {
-    "POST /domain/verify": {
+    "* /domain/verify": {
       accepts: {
         scheme: "exact" as const,
         price: PRICE_VERIFY,
@@ -94,7 +94,7 @@ async function initializeApp(env: Env): Promise<void> {
       },
       description: "Domain existence and basic DNS verification",
     },
-    "POST /domain/dns": {
+    "* /domain/dns": {
       accepts: {
         scheme: "exact" as const,
         price: PRICE_DNS,
@@ -103,7 +103,7 @@ async function initializeApp(env: Env): Promise<void> {
       },
       description: "Full DNS record lookup (A, AAAA, MX, TXT, NS, CNAME)",
     },
-    "POST /domain/assess": {
+    "* /domain/assess": {
       accepts: {
         scheme: "exact" as const,
         price: PRICE_ASSESS,
