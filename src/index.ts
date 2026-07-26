@@ -270,7 +270,8 @@ async function initializeApp(env: Env): Promise<void> {
         title: "Revnuvo Resource API",
         description:
           "Domain verification, DNS lookup, and trust assessment for AI agents and developers. x402 USDC payments on Base.",
-        version: "2.1.0",
+        version: "2.2.0",
+        "x-guidance": "Use POST /domain/verify to check if a domain exists and has basic DNS records. Use POST /domain/dns for full DNS record lookup (A, AAAA, MX, TXT, NS, CNAME). Use POST /domain/assess for a trust and risk assessment with a letter grade. All endpoints require x402 payment — send a POST with JSON body and handle the 402 challenge using the @revnuvo/x402 SDK or any x402-compatible client.",
         contact: {
           email: "hello@revnuvo.site",
         },
@@ -283,9 +284,8 @@ async function initializeApp(env: Env): Promise<void> {
             summary: "Verify a domain's existence and basic DNS records",
             security: [{ x402: [] }],
             "x-payment-info": {
-              price: PRICE_VERIFY,
-              network: NETWORK_ID,
-              payTo: PAYEE_ADDRESS,
+              price: { mode: "fixed", currency: "USD", amount: "0.001000" },
+              protocols: [{ x402: {} }],
             },
             requestBody: {
               required: true,
@@ -337,9 +337,8 @@ async function initializeApp(env: Env): Promise<void> {
             summary: "Full DNS record lookup (A, AAAA, MX, TXT, NS, CNAME)",
             security: [{ x402: [] }],
             "x-payment-info": {
-              price: PRICE_DNS,
-              network: NETWORK_ID,
-              payTo: PAYEE_ADDRESS,
+              price: { mode: "fixed", currency: "USD", amount: "0.002000" },
+              protocols: [{ x402: {} }],
             },
             requestBody: {
               required: true,
@@ -388,9 +387,8 @@ async function initializeApp(env: Env): Promise<void> {
             summary: "Assess a domain's trust and security posture",
             security: [{ x402: [] }],
             "x-payment-info": {
-              price: PRICE_ASSESS,
-              network: NETWORK_ID,
-              payTo: PAYEE_ADDRESS,
+              price: { mode: "fixed", currency: "USD", amount: "0.005000" },
+              protocols: [{ x402: {} }],
             },
             requestBody: {
               required: true,
