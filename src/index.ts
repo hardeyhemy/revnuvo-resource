@@ -47,12 +47,7 @@ async function initializeApp(env: Env): Promise<void> {
   newApp.use(
     "*",
     cors({
-      origin: [
-        "https://developers.revnuvo.site",
-        "https://revnuvo-resource.revnuvo.workers.dev",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-      ],
+      origin: "*",
       allowMethods: ["GET", "POST", "OPTIONS"],
       allowHeaders: ["Content-Type", "PAYMENT-SIGNATURE", "PAYMENT-REQUIRED"],
       exposeHeaders: ["PAYMENT-RESPONSE"],
@@ -241,7 +236,14 @@ async function initializeApp(env: Env): Promise<void> {
 
   // ── Unpriced utility routes (UNCHANGED) ─────────────────────────────────
   newApp.get("/robots.txt", (c) => c.text("User-agent: *\nAllow: /\n"));
-  newApp.get("/favicon.ico", (c) => c.body(null, 204));
+  // Serve a real favicon (SVG) so x402scan can display an icon.
+  // Returns 200 with image/svg+xml content type.
+  newApp.get("/favicon.ico", (c) => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="20" fill="#0B1426"/><text x="50" y="68" font-size="52" font-weight="bold" text-anchor="middle" fill="#06B6D4" font-family="sans-serif">R</text></svg>`;
+    return new Response(svg, {
+      headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" },
+    });
+  });
   newApp.get("/health", (c) => c.json({ status: "ok" }));
 
   newApp.get("/", (c) => {
@@ -268,7 +270,10 @@ async function initializeApp(env: Env): Promise<void> {
         title: "Revnuvo Resource API",
         description:
           "Domain verification, DNS lookup, and trust assessment for AI agents and developers. x402 USDC payments on Base.",
-        version: "2.0.0",
+        version: "2.1.0",
+        contact: {
+          email: "hello@revnuvo.site",
+        },
       },
       servers: [{ url: baseUrl }],
       paths: {
@@ -300,6 +305,21 @@ async function initializeApp(env: Env): Promise<void> {
               "200": {
                 description: "Domain verification result",
                 headers: { "PAYMENT-RESPONSE": { schema: { type: "string" } } },
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      properties: {
+                        domain: { type: "string" },
+                        exists: { type: "boolean" },
+                        has_a: { type: "boolean" },
+                        has_mx: { type: "boolean" },
+                        dnssec: { type: "boolean" },
+                        checked_at: { type: "string", format: "date-time" },
+                      },
+                    },
+                  },
+                },
               },
               "402": {
                 description: "Payment required",
@@ -339,6 +359,23 @@ async function initializeApp(env: Env): Promise<void> {
               "200": {
                 description: "DNS records",
                 headers: { "PAYMENT-RESPONSE": { schema: { type: "string" } } },
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      properties: {
+                        domain: { type: "string" },
+                        a: { type: "array", items: { type: "string" } },
+                        aaaa: { type: "array", items: { type: "string" } },
+                        mx: { type: "array", items: { type: "string" } },
+                        txt: { type: "array", items: { type: "string" } },
+                        ns: { type: "array", items: { type: "string" } },
+                        cname: { type: "array", items: { type: "string" } },
+                        resolved_at: { type: "string", format: "date-time" },
+                      },
+                    },
+                  },
+                },
               },
               "402": { description: "Payment required" },
               "400": { description: "Invalid or missing domain" },
@@ -373,6 +410,23 @@ async function initializeApp(env: Env): Promise<void> {
               "200": {
                 description: "Domain assessment result",
                 headers: { "PAYMENT-RESPONSE": { schema: { type: "string" } } },
+                content: {
+                  "application/json": {
+                    schema: {
+                      type: "object",
+                      properties: {
+                        domain: { type: "string" },
+                        trust_score: { type: "integer", minimum: 0, maximum: 100 },
+                        risk_score: { type: "integer", minimum: 0, maximum: 100 },
+                        grade: { type: "string", enum: ["A", "B", "C", "D", "F"] },
+                        recommendation: { type: "string", enum: ["TRUSTED", "REVIEW", "RISKY"] },
+                        risk_flags: { type: "array", items: { type: "string" } },
+                        signals: { type: "object" },
+                        assessed_at: { type: "string", format: "date-time" },
+                      },
+                    },
+                  },
+                },
               },
               "402": { description: "Payment required" },
               "400": { description: "Invalid or missing domain" },
