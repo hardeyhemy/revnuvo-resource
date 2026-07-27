@@ -91,6 +91,7 @@ async function initializeApp(env: Env): Promise<void> {
         price: PRICE_VERIFY,
         network: NETWORK_ID,
         payTo: PAYEE_ADDRESS,
+        extra: { name: "USD Coin", version: "2" },
       },
       description: "Domain existence and basic DNS verification",
     },
@@ -100,6 +101,7 @@ async function initializeApp(env: Env): Promise<void> {
         price: PRICE_DNS,
         network: NETWORK_ID,
         payTo: PAYEE_ADDRESS,
+        extra: { name: "USD Coin", version: "2" },
       },
       description: "Full DNS record lookup (A, AAAA, MX, TXT, NS, CNAME)",
     },
@@ -109,6 +111,7 @@ async function initializeApp(env: Env): Promise<void> {
         price: PRICE_ASSESS,
         network: NETWORK_ID,
         payTo: PAYEE_ADDRESS,
+        extra: { name: "USD Coin", version: "2" },
       },
       description: "Domain trust and risk assessment with scoring",
     },
@@ -271,7 +274,7 @@ async function initializeApp(env: Env): Promise<void> {
         description:
           "Domain verification, DNS lookup, and trust assessment for AI agents and developers. x402 USDC payments on Base.",
         version: "2.2.0",
-        "x-guidance": "Use POST /domain/verify to check if a domain exists and has basic DNS records. Use POST /domain/dns for full DNS record lookup (A, AAAA, MX, TXT, NS, CNAME). Use POST /domain/assess for a trust and risk assessment with a letter grade. All endpoints require x402 payment — send a POST with JSON body and handle the 402 challenge using the @revnuvo/x402 SDK or any x402-compatible client.",
+        "x-guidance": "Use POST /domain/verify to check if a domain exists and has basic DNS records. Use POST /domain/dns for full DNS record lookup (A, AAAA, MX, TXT, NS, CNAME). Use POST /domain/assess for a trust and risk assessment with a letter grade. All endpoints require x402 payment. For POST, send JSON body {\"domain\": \"example.com\"}. For GET, add ?domain=example.com as a query parameter. Handle the 402 challenge using the @revnuvo/x402 SDK or any x402-compatible client.",
         contact: {
           email: "hello@revnuvo.site",
         },
@@ -446,15 +449,19 @@ async function initializeApp(env: Env): Promise<void> {
   });
 
   // ── Priced business-logic routes (UNCHANGED logic, payment handled by middleware) ──
-  newApp.post("/domain/verify", async (c) => {
-    let body: any;
-    try {
-      body = await c.req.json();
-    } catch {
-      return c.json({ error: "Invalid or missing JSON body" }, 400);
+  newApp.all("/domain/verify", async (c) => {
+    let domain: string;
+    if (c.req.method === "GET") {
+      domain = c.req.query("domain") || "";
+    } else {
+      let body: any;
+      try { body = await c.req.json(); } catch {
+        return c.json({ error: "Invalid or missing JSON body" }, 400);
+      }
+      domain = typeof body.domain === "string" ? body.domain : "";
     }
-    const domain = typeof body.domain === "string" ? body.domain.trim().toLowerCase() : "";
-    if (!validateDomain(domain)) return c.json({ error: "Invalid domain format" }, 400);
+    domain = domain.trim().toLowerCase();
+    if (!validateDomain(domain)) return c.json({ error: "Invalid or missing domain. For POST, send JSON body {\"domain\": \"example.com\"}. For GET, add ?domain=example.com query parameter." }, 400);
 
     const [a, mx] = await Promise.all([dnsLookup(domain, "A"), dnsLookup(domain, "MX")]);
     return c.json({
@@ -467,15 +474,19 @@ async function initializeApp(env: Env): Promise<void> {
     });
   });
 
-  newApp.post("/domain/dns", async (c) => {
-    let body: any;
-    try {
-      body = await c.req.json();
-    } catch {
-      return c.json({ error: "Invalid or missing JSON body" }, 400);
+  newApp.all("/domain/dns", async (c) => {
+    let domain: string;
+    if (c.req.method === "GET") {
+      domain = c.req.query("domain") || "";
+    } else {
+      let body: any;
+      try { body = await c.req.json(); } catch {
+        return c.json({ error: "Invalid or missing JSON body" }, 400);
+      }
+      domain = typeof body.domain === "string" ? body.domain : "";
     }
-    const domain = typeof body.domain === "string" ? body.domain.trim().toLowerCase() : "";
-    if (!validateDomain(domain)) return c.json({ error: "Invalid domain format" }, 400);
+    domain = domain.trim().toLowerCase();
+    if (!validateDomain(domain)) return c.json({ error: "Invalid or missing domain. For POST, send JSON body {\"domain\": \"example.com\"}. For GET, add ?domain=example.com query parameter." }, 400);
 
     const [a, aaaa, mx, txt, ns, cname] = await Promise.all([
       dnsLookup(domain, "A"),
@@ -497,15 +508,19 @@ async function initializeApp(env: Env): Promise<void> {
     });
   });
 
-  newApp.post("/domain/assess", async (c) => {
-    let body: any;
-    try {
-      body = await c.req.json();
-    } catch {
-      return c.json({ error: "Invalid or missing JSON body" }, 400);
+  newApp.all("/domain/assess", async (c) => {
+    let domain: string;
+    if (c.req.method === "GET") {
+      domain = c.req.query("domain") || "";
+    } else {
+      let body: any;
+      try { body = await c.req.json(); } catch {
+        return c.json({ error: "Invalid or missing JSON body" }, 400);
+      }
+      domain = typeof body.domain === "string" ? body.domain : "";
     }
-    const domain = typeof body.domain === "string" ? body.domain.trim().toLowerCase() : "";
-    if (!validateDomain(domain)) return c.json({ error: "Invalid domain format" }, 400);
+    domain = domain.trim().toLowerCase();
+    if (!validateDomain(domain)) return c.json({ error: "Invalid or missing domain. For POST, send JSON body {\"domain\": \"example.com\"}. For GET, add ?domain=example.com query parameter." }, 400);
 
     const [a, mx, txt, ns, aaaa, dmarcTxt] = await Promise.all([
       dnsLookup(domain, "A"),
