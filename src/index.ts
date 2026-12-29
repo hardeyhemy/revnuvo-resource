@@ -594,6 +594,29 @@ async function initializeApp(env: Env): Promise<void> {
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    // Keep public discovery and health checks independent of facilitator uptime.
+    // Paid routes still pass through the initialized x402 payment middleware.
+    const url = new URL(request.url);
+    if (request.method === "GET" && url.pathname === "/health") {
+      return Response.json({ status: "ok", service: "revnuvo-resource", payment: "x402", network: "eip155:8453" });
+    }
+    if (request.method === "GET" && url.pathname === "/.well-known/x402") {
+      return Response.json({
+        x402Version: 2,
+        kind: "resource-server",
+        name: "Revnuvo Resource API",
+        description: "Pay-per-request domain verification, DNS intelligence, and domain trust assessment. USDC on Base.",
+        resources: [
+          { url: "https://resource.revnuvo.site/domain/verify", method: "POST", description: "Domain existence and basic DNS verification. JSON input: { domain }. Price: 0.001 USD in USDC on Base (eip155:8453)." },
+          { url: "https://resource.revnuvo.site/domain/dns", method: "POST", description: "Full DNS record lookup. JSON input: { domain }. Price: 0.002 USD in USDC on Base (eip155:8453)." },
+          { url: "https://resource.revnuvo.site/domain/assess", method: "POST", description: "Domain trust and risk assessment. JSON input: { domain }. Price: 0.005 USD in USDC on Base (eip155:8453)." }
+        ],
+        attestation: { type: "none" },
+        docs: "https://developers.revnuvo.site",
+        contact: "hello@revnuvo.site",
+        updated: new Date().toISOString()
+      }, { headers: { "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*" } });
+    }
     if (!app && !initializing) {
       initializing = initializeApp(env);
     }
