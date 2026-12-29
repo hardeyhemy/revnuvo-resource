@@ -72,7 +72,7 @@ async function initializeApp(env: Env): Promise<void> {
   };
   const NETWORK_ID: `${string}:${string}` = networkMap[env.NETWORK?.toLowerCase()] || "eip155:8453";
 
-  const facilitatorClient = new HTTPFacilitatorClient({ url: FACILITATOR_URL, timeoutMs: 8000 });
+  const facilitatorClient = new HTTPFacilitatorClient({ url: FACILITATOR_URL });
   const resourceServer = new x402ResourceServer(facilitatorClient).register(
     NETWORK_ID,
     new ExactEvmScheme()
