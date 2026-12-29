@@ -72,7 +72,7 @@ async function initializeApp(env: Env): Promise<void> {
   };
   const NETWORK_ID: `${string}:${string}` = networkMap[env.NETWORK?.toLowerCase()] || "eip155:8453";
 
-  const facilitatorClient = new HTTPFacilitatorClient({ url: FACILITATOR_URL });
+  const facilitatorClient = new HTTPFacilitatorClient({ url: FACILITATOR_URL, timeoutMs: 8000 });
   const resourceServer = new x402ResourceServer(facilitatorClient).register(
     NETWORK_ID,
     new ExactEvmScheme()
@@ -598,7 +598,55 @@ export default {
     // Paid routes still pass through the initialized x402 payment middleware.
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
-      return Response.json({ status: "ok", service: "revnuvo-resource", payment: "x402", network: "eip155:8453" });
+      const facilitatorUrl = env.FACILITATOR_URL || "https://facilitator.xpay.sh";
+      try {
+        const signal = AbortSignal.timeout(5000);
+        const [healthResponse, supportedResponse] = await Promise.all([
+          fetch(new URL("/health", facilitatorUrl), { signal }),
+          fetch(new URL("/supported", facilitatorUrl), { signal })
+        ]);
+        let supported: any = null;
+        try { supported = await supportedResponse.json(); } catch {}
+        const networks = Array.isArray(supported?.supportedNetworks)
+          ? supported.supportedNetworks.map((item: any) => item?.networkId)
+          : [];
+        const baseReady = healthResponse.ok && supportedResponse.ok &&
+          (networks.includes("eip155:8453") || networks.includes("base"));
+        return Response.json({
+          status: baseReady ? "ok" : "degraded",
+          service: "revnuvo-resource",
+          payment: baseReady ? "available" : "temporarily_unavailable",
+          facilitator: "xpay",
+          facilitatorHealth: healthResponse.status,
+          facilitatorSupported: supportedResponse.status,
+          network: "eip155:8453"
+        }, {
+          status: baseReady ? 200 : 503,
+          headers: { "Cache-Control": "no-store", "Retry-After": "30" }
+        });
+      } catch (error: any) {
+        return Response.json({
+          status: "degraded",
+          service: "revnuvo-resource",
+          payment: "temporarily_unavailable",
+          facilitator: "xpay",
+          error: error?.name === "TimeoutError" ? "facilitator_timeout" : "facilitator_unreachable",
+          network: "eip155:8453"
+        }, {
+          status: 503,
+          headers: { "Cache-Control": "no-store", "Retry-After": "30" }
+        });
+      }
+    }
+    if (request.method === "GET" && url.pathname === "/") {
+      return Response.json({
+        service: "revnuvo-resource",
+        status: "online",
+        payment: "x402",
+        facilitator: env.FACILITATOR_URL || "https://facilitator.xpay.sh",
+        network: "eip155:8453",
+        discovery: "https://resource.revnuvo.site/.well-known/x402"
+      }, { headers: { "Cache-Control": "no-store" } });
     }
     if (request.method === "GET" && url.pathname === "/.well-known/x402") {
       return Response.json({
@@ -628,9 +676,23 @@ export default {
       app = null;
       initializing = null;
       console.error("INITIALIZATION ERROR", error, error?.stack);
+      const message = String(error?.message || error);
+      const facilitatorUnavailable =
+        /getSupported failed|no supported payment kinds|facilitator.*(503|unavailable|timeout)/i.test(message);
       return new Response(
-        JSON.stringify({ error: String(error?.message || error) }),
-        { status: 500, headers: { "Content-Type": "application/json" } }
+        JSON.stringify({
+          error: facilitatorUnavailable ? "Payment facilitator is temporarily unavailable." : "Resource API initialization failed.",
+          code: facilitatorUnavailable ? "FACILITATOR_UNAVAILABLE" : "RESOURCE_INITIALIZATION_FAILED",
+          retryable: true
+        }),
+        {
+          status: facilitatorUnavailable ? 503 : 500,
+          headers: {
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
+            ...(facilitatorUnavailable ? { "Retry-After": "30" } : {})
+          }
+        }
       );
     }
   },
